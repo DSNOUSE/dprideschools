@@ -323,7 +323,69 @@ describe('getStudentResult', () => {
     expect(result.grades[0].examScore).toBe(85);
     expect(result.grades[0].firstScore).toBe(75);
     expect(result.grades[0].secondScore).toBe(80);
+    expect(result.grades[0].average).toBe(80);
     expect(result.result?.position).toBe(3);
+  });
+
+  it('grades the sum when the stored total is the mean of the component marks', async () => {
+    mockPrisma.student.findFirst.mockResolvedValue(fakeStudent());
+    mockPrisma.enrollment.findFirst.mockResolvedValue(fakeEnrollment());
+    mockPrisma.term.findUnique.mockResolvedValue({ id: 1, name: 'First Term' });
+    mockPrisma.subjectResult.findMany.mockResolvedValue([fakeSubjectResult('Mathematics', 21.67, 10)]);
+    mockPrisma.assessment.findMany.mockResolvedValue([
+      { name: 'CA 1', offering: { subjectId: 10 }, scores: [{ numericScore: 8 }] },
+      { name: 'CA 2', offering: { subjectId: 10 }, scores: [{ numericScore: 7 }] },
+      { name: 'Exam', offering: { subjectId: 10 }, scores: [{ numericScore: 50 }] },
+    ]);
+    mockPrisma.termResult.findUnique.mockResolvedValue({
+      position: 1,
+      average: 21.67,
+      totalScore: 21.67,
+      maxScore: 100,
+      classTeacherRemark: null,
+    });
+    mockPrisma.report.findMany.mockResolvedValue([]);
+
+    const result = await getStudentResult({
+      studentId: 'STU001',
+      classId: 1,
+      sessionId: 1,
+      termId: 1,
+    });
+
+    expect(result.grades[0].average).toBe(65);
+    expect(result.result?.average).toBe(65);
+    expect(result.result?.totalScore).toBe(65);
+  });
+
+  it('grades CA-only results as a percentage of the marks entered', async () => {
+    mockPrisma.student.findFirst.mockResolvedValue(fakeStudent());
+    mockPrisma.enrollment.findFirst.mockResolvedValue(fakeEnrollment());
+    mockPrisma.term.findUnique.mockResolvedValue({ id: 1, name: 'First Term' });
+    mockPrisma.subjectResult.findMany.mockResolvedValue([
+      { ...fakeSubjectResult('Mathematics', 38, 10), percentage: 95, maxScore: 40 },
+    ]);
+    mockPrisma.assessment.findMany.mockResolvedValue([
+      { name: 'CA 1', offering: { subjectId: 10 }, scores: [{ numericScore: 18 }] },
+      { name: 'CA 2', offering: { subjectId: 10 }, scores: [{ numericScore: 20 }] },
+    ]);
+    mockPrisma.termResult.findUnique.mockResolvedValue({
+      position: 1,
+      average: 38,
+      totalScore: 38,
+      maxScore: 40,
+      classTeacherRemark: null,
+    });
+    mockPrisma.report.findMany.mockResolvedValue([]);
+
+    const result = await getStudentResult({
+      studentId: 'STU001',
+      classId: 1,
+      sessionId: 1,
+      termId: 1,
+    });
+
+    expect(result.grades[0].average).toBe(95);
   });
 
   it('computes fallback position when termResult.position is null', async () => {

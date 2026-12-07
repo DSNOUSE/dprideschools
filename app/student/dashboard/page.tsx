@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { subjectPercentage } from '@/lib/grading/scheme';
 import Container from '@/components/Container';
 import StudentDashboardClient from './client';
 import type { ResultData } from '@/lib/results';
@@ -133,18 +134,50 @@ export default async function StudentDashboardPage({}: StudentDashboardPageProps
     });
 
     if (subjectResults.length > 0) {
-      const termResult = await prisma.termResult.findFirst({
-        where: {
-          studentId: student.id,
-          termId: currentTerm.id,
-        },
-      });
+      const classId = currentClassId || student.enrollments[0]?.classId;
+      const [termResult, assessments] = await Promise.all([
+        prisma.termResult.findFirst({
+          where: {
+            studentId: student.id,
+            termId: currentTerm.id,
+          },
+        }),
+        classId
+          ? prisma.assessment.findMany({
+              where: {
+                termId: currentTerm.id,
+                offering: { classId, sessionId: activeSession.id },
+              },
+              include: {
+                scores: { where: { studentId: student.id } },
+                offering: { select: { subjectId: true } },
+              },
+            })
+          : Promise.resolve([]),
+      ]);
 
-      const totalScore = subjectResults.reduce(
-        (sum, g) => sum + Number(g.totalScore ?? g.percentage ?? 0),
-        0
+      const componentsBySubject = new Map<number, { ca1?: number; ca2?: number; exam?: number }>();
+      for (const assessment of assessments) {
+        const score = assessment.scores[0]?.numericScore;
+        if (score == null) continue;
+        const subjectId = assessment.offering.subjectId;
+        const parts = componentsBySubject.get(subjectId) ?? {};
+        const value = Number(score);
+        if (assessment.name === 'CA 1') parts.ca1 = value;
+        else if (assessment.name === 'CA 2') parts.ca2 = value;
+        else if (assessment.name === 'Exam') parts.exam = value;
+        componentsBySubject.set(subjectId, parts);
+      }
+
+      const subjectTotals = subjectResults.map((g) =>
+        subjectPercentage(
+          Number(g.totalScore ?? 0),
+          componentsBySubject.get(g.subjectId) ?? {},
+          g.percentage == null ? null : Number(g.percentage),
+        )
       );
-      const average = subjectResults.length > 0 ? totalScore / subjectResults.length : 0;
+      const totalScore = subjectTotals.reduce((sum, score) => sum + score, 0);
+      const average = subjectTotals.length > 0 ? totalScore / subjectTotals.length : 0;
       const maxScore = subjectResults.reduce((sum, g) => sum + Number(g.maxScore ?? 100), 0);
 
       results = {
@@ -164,9 +197,9 @@ export default async function StudentDashboardPage({}: StudentDashboardPageProps
         term: {
           name: currentTerm.name,
         },
-        grades: subjectResults.map((g) => ({
+        grades: subjectResults.map((g, index) => ({
           subject: { name: g.subject.name },
-          average: Number(g.totalScore ?? g.percentage ?? 0),
+          average: subjectTotals[index],
           teacher: g.teacher
             ? {
                 name: g.teacher.fullName ?? g.teacher.user?.name ?? null,
@@ -175,8 +208,8 @@ export default async function StudentDashboardPage({}: StudentDashboardPageProps
             : null,
         })),
         result: {
-          average: termResult?.average ? Number(termResult.average) : average,
-          totalScore: termResult?.totalScore ? Number(termResult.totalScore) : totalScore,
+          average,
+          totalScore,
           maxScore: maxScore,
           comment: termResult?.classTeacherRemark || undefined,
         },

@@ -6,6 +6,7 @@
  */
 
 import { prisma } from '@/lib/prisma';
+import { subjectPercentage } from '@/lib/grading/scheme';
 import type { ResultData } from './types';
 
 interface ServiceInput {
@@ -198,8 +199,12 @@ export async function getStudentResult(input: ServiceInput): Promise<ResultData>
     },
   });
 
-  const totalScore = subjectResults.reduce((sum, g) => sum + toNumber(g.totalScore ?? g.percentage), 0);
-  const average = subjectResults.length > 0 ? totalScore / subjectResults.length : 0;
+  const subjectTotals = subjectResults.map((g) => {
+    const breakdown = scoresBySubject.get(g.subjectId) ?? {};
+    return subjectPercentage(toNumber(g.totalScore), breakdown, toNumber(g.percentage));
+  });
+  const totalScore = subjectTotals.reduce((sum, score) => sum + score, 0);
+  const average = subjectTotals.length > 0 ? totalScore / subjectTotals.length : 0;
   const maxScore = subjectResults.reduce((sum, g) => sum + toNumber(g.maxScore ?? 100), 0);
 
   let position = termResult?.position ?? null;
@@ -254,14 +259,14 @@ export async function getStudentResult(input: ServiceInput): Promise<ResultData>
     class: { name: enrollment.class.name },
     session: { name: enrollment.session.name },
     term: { name: termInfo.name },
-    grades: subjectResults.map((g) => {
+    grades: subjectResults.map((g, index) => {
       const breakdown = scoresBySubject.get(g.subjectId) ?? {};
       return {
         subject: { name: g.subject.name },
         firstScore: breakdown.ca1,
         secondScore: breakdown.ca2,
         examScore: breakdown.exam,
-        average: toNumber(g.totalScore ?? g.percentage),
+        average: subjectTotals[index],
         teacher: g.teacher
           ? {
               name: g.teacher.fullName ?? g.teacher.user?.name ?? null,
@@ -272,8 +277,8 @@ export async function getStudentResult(input: ServiceInput): Promise<ResultData>
     }),
     result: {
       position: position ?? undefined,
-      average: toNumber(termResult?.average) || average,
-      totalScore: toNumber(termResult?.totalScore) || totalScore,
+      average,
+      totalScore,
       maxScore: toNumber(termResult?.maxScore) || maxScore,
       comment: generalComment || undefined,
       ...(generalComment ? { commentAuthor } : {}),

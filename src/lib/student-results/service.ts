@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import type { StudentHistoryResponse, SessionHistory, TermHistory, GradeDTO } from './types';
 import { calculateGrade } from '@/lib/results/utils';
+import { subjectPercentage } from '@/lib/grading/scheme';
 
 function toNumber(value: any): number {
   if (value == null) return 0;
@@ -36,7 +37,7 @@ export async function getStudentHistory(admissionNo: string): Promise<StudentHis
     const termHistories: TermHistory[] = [];
 
     for (const term of terms) {
-      const [subjectResults, termResult, report] = await Promise.all([
+      const [subjectResults, termResult, report, assessments] = await Promise.all([
         prisma.subjectResult.findMany({
           where: {
             studentId: student.id,
@@ -68,14 +69,41 @@ export async function getStudentHistory(admissionNo: string): Promise<StudentHis
             teacher: { include: { user: { select: { name: true } } } },
           },
         }),
+        prisma.assessment.findMany({
+          where: {
+            termId: term.id,
+            offering: { classId: enrollment.classId, sessionId: enrollment.sessionId },
+          },
+          include: {
+            scores: { where: { studentId: student.id } },
+            offering: { select: { subjectId: true } },
+          },
+        }),
       ]);
 
       if (subjectResults.length === 0 && !termResult) {
         continue;
       }
 
+      const componentsBySubject = new Map<number, { ca1?: number; ca2?: number; exam?: number }>();
+      for (const assessment of assessments) {
+        const score = assessment.scores[0]?.numericScore;
+        if (score == null) continue;
+        const subjectId = assessment.offering.subjectId;
+        const parts = componentsBySubject.get(subjectId) ?? {};
+        const value = Number(score);
+        if (assessment.name === 'CA 1') parts.ca1 = value;
+        else if (assessment.name === 'CA 2') parts.ca2 = value;
+        else if (assessment.name === 'Exam') parts.exam = value;
+        componentsBySubject.set(subjectId, parts);
+      }
+
       const grades: GradeDTO[] = subjectResults.map((sr) => {
-        const avg = toNumber(sr.totalScore ?? sr.percentage);
+        const avg = subjectPercentage(
+          toNumber(sr.totalScore),
+          componentsBySubject.get(sr.subjectId) ?? {},
+          sr.percentage == null ? null : toNumber(sr.percentage),
+        );
         return {
           subject: { name: sr.subject.name },
           firstScore: toNumber(sr.totalScore),
@@ -86,10 +114,13 @@ export async function getStudentHistory(admissionNo: string): Promise<StudentHis
         };
       });
 
+      const computedTotal = grades.reduce((sum, grade) => sum + grade.average, 0);
+      const computedAverage = grades.length > 0 ? computedTotal / grades.length : 0;
+
       const resultSummary: TermHistory['result'] = termResult
         ? {
-            average: toNumber(termResult.average),
-            totalScore: toNumber(termResult.totalScore),
+            average: grades.length > 0 ? computedAverage : toNumber(termResult.average),
+            totalScore: grades.length > 0 ? computedTotal : toNumber(termResult.totalScore),
             maxScore: toNumber(termResult.maxScore),
             position: termResult.position ?? null,
             comment: termResult.classTeacherRemark ?? report?.teacherRemark ?? null,
