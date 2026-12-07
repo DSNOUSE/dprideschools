@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import type { Sex } from '@prisma/client';
+import { requireAdministrator } from '@/lib/require-staff';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,9 @@ export async function POST(request: Request) {
   if (!process.env.DATABASE_URL) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
+
+  const admin = await requireAdministrator();
+  if (admin.error) return admin.error;
 
   try {
     const body = await request.json();

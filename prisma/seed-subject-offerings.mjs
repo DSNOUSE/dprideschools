@@ -6,8 +6,9 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) { console.error('DATABASE_URL is not set'); process.exit(1); }
+// DATABASE_URL can still point at the stale Neon project. Prefer the project override.
+const connectionString = process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL;
+if (!connectionString) { console.error('DPRIDE_DATABASE_URL or DATABASE_URL is not set'); process.exit(1); }
 
 const pool = new Pool({ connectionString });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
@@ -24,6 +25,17 @@ const PRIMARY_SECONDARY_SUBJECTS = [
 ];
 
 const SKIP_CLASS_NAMES = new Set(['Primary 1']);
+
+// Keep in sync with src/lib/academics/curriculum.ts
+const SUBJECTS_NOT_OFFERED_BY_CLASS = {
+  'YEAR 2': new Set(['Literature', 'Business Studies', 'French', 'Hausa']),
+  'YEAR 5': new Set(['Literature', 'Business Studies', 'French', 'Hausa']),
+};
+
+function isOffered(className, subjectName) {
+  const blocked = SUBJECTS_NOT_OFFERED_BY_CLASS[className];
+  return !blocked || !blocked.has(subjectName);
+}
 
 async function resolveSubjects(names) {
   const map = {};
@@ -66,8 +78,10 @@ async function main() {
   const plan = [];
   for (const c of earlyYears) for (const n of EARLY_YEARS_SUBJECTS)
     plan.push({ classId: c.id, subjectId: earlyMap[n], name: n });
-  for (const c of primarySecondary) for (const n of PRIMARY_SECONDARY_SUBJECTS)
+  for (const c of primarySecondary) for (const n of PRIMARY_SECONDARY_SUBJECTS) {
+    if (!isOffered(c.name, n)) continue;
     plan.push({ classId: c.id, subjectId: psMap[n], name: n });
+  }
 
   console.log(`Expected total: ${plan.length}`);
 
@@ -99,6 +113,18 @@ async function main() {
     }
   }
 
+  let withdrawn = 0;
+  for (const c of primarySecondary) {
+    const blocked = SUBJECTS_NOT_OFFERED_BY_CLASS[c.name];
+    if (!blocked) continue;
+    const subjectIds = [...blocked].map((name) => psMap[name]).filter(Boolean);
+    const result = await prisma.subjectOffering.updateMany({
+      where: { classId: c.id, sessionId: session.id, subjectId: { in: subjectIds }, isActive: true },
+      data: { isActive: false },
+    });
+    withdrawn += result.count;
+  }
+
   // Verify and report
   const verify = (ids) => prisma.subjectOffering.count({
     where: { sessionId: session.id, classId: { in: ids }, isActive: true }
@@ -106,12 +132,17 @@ async function main() {
   const earlyCount = await verify(earlyYears.map(c => c.id));
   const psCount = await verify(primarySecondary.map(c => c.id));
 
-  console.log(`Created ${created}, skipped ${skipped} (already present)`);
+  const expectedPs = primarySecondary.reduce(
+    (sum, c) => sum + PRIMARY_SECONDARY_SUBJECTS.filter((name) => isOffered(c.name, name)).length,
+    0
+  );
+
+  console.log(`Created ${created}, skipped ${skipped} (already present), withdrew ${withdrawn}`);
   console.log(`Early Years active offerings: ${earlyCount} (expected ${earlyYears.length * 7})`);
-  console.log(`Primary/Secondary active offerings: ${psCount} (expected ${primarySecondary.length * 13})`);
+  console.log(`Primary/Secondary active offerings: ${psCount} (expected ${expectedPs})`);
 
   if (earlyCount !== earlyYears.length * 7) throw new Error('Early Years count mismatch');
-  if (psCount !== primarySecondary.length * 13) throw new Error('Primary/Secondary count mismatch');
+  if (psCount !== expectedPs) throw new Error('Primary/Secondary count mismatch');
 
   console.log('✅ Seed complete and verified.');
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireStaff } from '@/lib/require-staff';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +11,9 @@ export async function GET(
   if (!process.env.DATABASE_URL) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
+
+  const staff = await requireStaff();
+  if (staff.error) return staff.error;
 
   try {
     const { id } = await params;

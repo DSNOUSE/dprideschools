@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireStaff } from "@/lib/require-staff";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,9 @@ export async function GET(request: NextRequest) {
       { status: 503 },
     );
   }
+
+  const staff = await requireStaff();
+  if (staff.error) return staff.error;
 
   try {
     const { searchParams } = new URL(request.url);
