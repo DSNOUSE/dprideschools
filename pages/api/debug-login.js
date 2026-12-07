@@ -10,7 +10,7 @@ export default async function handler(req, res) {
     const { PrismaPg } = require('@prisma/adapter-pg');
     const argon2 = require('argon2');
     
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const pool = new Pool({ connectionString: (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) });
     const adapter = new PrismaPg(pool);
     const prisma = new PrismaClient({ adapter });
     
@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     
     // Get environment variables (without exposing sensitive data)
     const envCheck = {
-      DATABASE_URL: !!process.env.DATABASE_URL,
+      DATABASE_URL: !!(process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL),
       ADMIN_EMAIL: process.env.ADMIN_EMAIL,
       ADMIN_PASSWORD: !!process.env.ADMIN_PASSWORD,
       NEXTAUTH_SECRET: !!process.env.NEXTAUTH_SECRET,

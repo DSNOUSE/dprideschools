@@ -1,10 +1,11 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
   
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
   

@@ -4,7 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import mysql from 'mysql2/promise';
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL);
 if (!databaseUrl) throw new Error('DATABASE_URL is required for the destination database');
 const destinationPool = new Pool({ connectionString: databaseUrl });
 const prisma = new PrismaClient({ adapter: new PrismaPg(destinationPool) });

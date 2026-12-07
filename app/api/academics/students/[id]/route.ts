@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireStaff } from '@/lib/require-staff';
@@ -8,7 +9,7 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 

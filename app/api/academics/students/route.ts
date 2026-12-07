@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireStaff } from "@/lib/require-staff";
@@ -5,7 +6,7 @@ import { requireStaff } from "@/lib/require-staff";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json(
       { error: "Database not available" },
       { status: 503 },

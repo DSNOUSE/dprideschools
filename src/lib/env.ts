@@ -5,6 +5,8 @@
  * and throws descriptive errors if any are missing.
  */
 
+import { databaseUrl } from './database-url';
+
 interface EnvConfig {
   // Database
   DATABASE_URL: string;
@@ -13,9 +15,9 @@ interface EnvConfig {
   NEXTAUTH_SECRET: string;
   NEXTAUTH_URL: string;
   
-  // Sanity CMS
-  NEXT_PUBLIC_SANITY_PROJECT_ID: string;
-  NEXT_PUBLIC_SANITY_DATASET: string;
+  // Sanity CMS. Optional so a missing CMS config cannot take down auth or grades.
+  NEXT_PUBLIC_SANITY_PROJECT_ID?: string;
+  NEXT_PUBLIC_SANITY_DATASET?: string;
   SANITY_PREVIEW_SECRET?: string;
   
   // Node Environment
@@ -34,11 +36,8 @@ function validateEnv(): EnvConfig {
   
   // Required variables
   const required = [
-    'DATABASE_URL',
     'NEXTAUTH_SECRET',
     'NEXTAUTH_URL',
-    'NEXT_PUBLIC_SANITY_PROJECT_ID',
-    'NEXT_PUBLIC_SANITY_DATASET',
   ];
   
   for (const key of required) {
@@ -58,9 +57,11 @@ function validateEnv(): EnvConfig {
     }
   }
   
-  // Validate DATABASE_URL format
-  if (process.env.DATABASE_URL && !process.env.DATABASE_URL.startsWith('postgresql://')) {
-    errors.push('DATABASE_URL must be a valid PostgreSQL connection string');
+  const resolvedDatabaseUrl = databaseUrl();
+  if (!resolvedDatabaseUrl) {
+    errors.push('Missing required environment variable: DPRIDE_DATABASE_URL or DATABASE_URL');
+  } else if (!/^postgres(ql)?:\/\//.test(resolvedDatabaseUrl)) {
+    errors.push('The database URL must be a valid PostgreSQL connection string');
   }
   
   if (errors.length > 0) {
@@ -71,11 +72,11 @@ function validateEnv(): EnvConfig {
   }
   
   return {
-    DATABASE_URL: process.env.DATABASE_URL!,
+    DATABASE_URL: databaseUrl()!,
     NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET!,
     NEXTAUTH_URL: process.env.NEXTAUTH_URL!,
-    NEXT_PUBLIC_SANITY_PROJECT_ID: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID!,
-    NEXT_PUBLIC_SANITY_DATASET: process.env.NEXT_PUBLIC_SANITY_DATASET!,
+    NEXT_PUBLIC_SANITY_PROJECT_ID: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,
+    NEXT_PUBLIC_SANITY_DATASET: process.env.NEXT_PUBLIC_SANITY_DATASET,
     SANITY_PREVIEW_SECRET: process.env.SANITY_PREVIEW_SECRET,
     NODE_ENV: (process.env.NODE_ENV as 'development' | 'production' | 'test') || 'development',
   };
@@ -102,7 +103,6 @@ try {
       console.error('   3. Restart the development server\n');
     }
     
-    process.exit(1);
   }
   throw error;
 }

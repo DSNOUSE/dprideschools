@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextRequest, NextResponse } from 'next/server';
 import { logger } from '@/lib/logger';
 import { checkResultSchema } from '@/lib/results/schema';
@@ -27,7 +28,7 @@ function errorJson(status: number, error: string, code: string, details?: unknow
 export async function POST(request: NextRequest) {
   try {
     // ── Environment check ─────────────────────────────────────
-    if (!process.env.DATABASE_URL) {
+    if (!databaseUrl()) {
       return errorJson(503, 'Database not available', 'DB_UNAVAILABLE');
     }
 

@@ -8,7 +8,7 @@ async function main() {
   try {
     // Create connection pool
     const pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL),
       ssl: { rejectUnauthorized: false }
     });
     

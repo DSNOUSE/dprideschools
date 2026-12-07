@@ -6,7 +6,7 @@ async function main() {
   console.log('🔍 Checking User table in Neon database...');
   
   try {
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const pool = new Pool({ connectionString: (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) });
     const client = await pool.connect();
     
     // Check User table structure

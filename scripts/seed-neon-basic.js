@@ -12,7 +12,7 @@ async function main() {
     const prisma = new PrismaClient({
       datasources: {
         db: {
-          url: process.env.DATABASE_URL
+          url: (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL)
         }
       }
     });

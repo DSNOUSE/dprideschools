@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -7,7 +8,7 @@ import { sendEmail } from '@/lib/email';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 

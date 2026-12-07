@@ -42,7 +42,7 @@ async function main() {
   }
 
   const prisma = new PrismaClient({
-    adapter: new (await import('@prisma/adapter-pg')).PrismaPg(new (await import('pg')).Pool({ connectionString: process.env.DATABASE_URL })),
+    adapter: new (await import('@prisma/adapter-pg')).PrismaPg(new (await import('pg')).Pool({ connectionString: (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) })),
   });
   console.log(apply ? '*** APPLY MODE: writing to database ***' : '--- DRY RUN: no changes will be written ---');
 

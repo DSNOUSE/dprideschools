@@ -26,7 +26,7 @@ const { PrismaPg } = require('@prisma/adapter-pg');
 const { Pool } = require('pg');
 
 async function main() {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL);
   if (!connectionString) {
     console.error('DATABASE_URL is not set');
     process.exit(2);

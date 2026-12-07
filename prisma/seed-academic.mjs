@@ -7,7 +7,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import argon2 from 'argon2';
 
 // Prisma 7 client requires an adapter when using the Node.js driver
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 

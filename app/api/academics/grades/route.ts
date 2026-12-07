@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -219,7 +220,7 @@ async function ensureAssessmentTx(
 }
 
 export async function GET(request: NextRequest) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 
@@ -312,7 +313,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 

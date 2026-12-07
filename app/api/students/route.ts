@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -15,7 +16,7 @@ function toSex(value: unknown): Sex | null {
 }
 
 export async function POST(request: NextRequest) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 

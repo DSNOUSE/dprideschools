@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import type { Sex } from '@prisma/client';
@@ -14,7 +15,7 @@ function toSex(value: unknown): Sex | undefined {
 }
 
 export async function POST(request: Request) {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 

@@ -3,12 +3,12 @@ const { PrismaClient } = require('@prisma/client');
 const { Pool } = require('pg');
 const { PrismaPg } = require('@prisma/adapter-pg');
 
-if (!process.env.DATABASE_URL || typeof process.env.DATABASE_URL !== 'string') {
+if (!(process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) || typeof (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) !== 'string') {
   console.error('DATABASE_URL is not set or not a string. Set the DATABASE_URL environment variable before running this seed.');
   process.exit(1);
 }
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 

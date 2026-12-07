@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
@@ -5,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 // Compatibility endpoint: departments are now school sections via ClassLevel
 export async function GET() {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     return NextResponse.json({ error: 'Database not available' }, { status: 503 });
   }
 

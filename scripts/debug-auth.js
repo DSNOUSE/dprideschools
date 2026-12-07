@@ -4,7 +4,7 @@ const { Pool } = require('pg');
 const { PrismaPg } = require('@prisma/adapter-pg');
 
 // Use Vercel environment variables
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
@@ -14,7 +14,7 @@ async function debugAuth() {
   
   // Check environment variables
   console.log('📋 Environment Variables:');
-  console.log('DATABASE_URL:', process.env.DATABASE_URL ? '✅ Set' : '❌ Missing');
+  console.log('DATABASE_URL:', (process.env.DPRIDE_DATABASE_URL || process.env.DATABASE_URL) ? '✅ Set' : '❌ Missing');
   console.log('ADMIN_EMAIL:', process.env.ADMIN_EMAIL || '❌ Missing');
   console.log('ADMIN_PASSWORD:', process.env.ADMIN_PASSWORD ? '✅ Set' : '❌ Missing');
   console.log('NEXTAUTH_SECRET:', process.env.NEXTAUTH_SECRET ? '✅ Set' : '❌ Missing');

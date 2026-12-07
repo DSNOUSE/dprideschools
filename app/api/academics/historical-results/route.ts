@@ -1,3 +1,4 @@
+import { databaseUrl } from '@/lib/database-url';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getServerSession } from 'next-auth';
@@ -58,7 +59,7 @@ async function getGrade(percentage: number) {
 
 export async function POST(request: Request) {
   try {
-    if (!process.env.DATABASE_URL) {
+    if (!databaseUrl()) {
       return NextResponse.json({ error: 'Database not available' }, { status: 503 });
     }
 

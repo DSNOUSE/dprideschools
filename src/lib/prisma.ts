@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
+import { databaseUrl } from './database-url';
 
 const globalForPrisma = global as unknown as { prisma?: PrismaClient };
 
@@ -19,18 +20,10 @@ export function normalizeDatabaseUrl(connectionString: string): string {
   return url.toString();
 }
 
-function databaseUrl(): string | undefined {
-  // Read through a local binding so Next does not freeze the URL at build time.
-  // The Vercel Neon integration owns DATABASE_URL and can keep the stale project.
-  // DPRIDE_DATABASE_URL is the project-owned override for the repaired database.
-  const env = process.env;
-  return env.DPRIDE_DATABASE_URL || env.DATABASE_URL;
-}
-
 function createPrisma() {
   const connectionString = databaseUrl();
   if (!connectionString) {
-    throw new Error('DATABASE_URL is not set at runtime');
+    throw new Error('DPRIDE_DATABASE_URL or DATABASE_URL is not set at runtime');
   }
 
   const serverless = process.env.VERCEL === '1' || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
