@@ -1,12 +1,18 @@
+import { NextRequest } from 'next/server';
 import NextAuth from 'next-auth';
 import { authOptions } from '@/lib/auth';
-
-console.log('🔍 NextAuth API route loaded with options:', {
-  providers: authOptions.providers?.length || 0,
-  strategy: authOptions.session?.strategy,
-  hasSecret: !!authOptions.secret
-});
+import { applyCanonicalAuthUrl } from '@/lib/canonical-url';
 
 const handler = NextAuth(authOptions);
 
-export { handler as GET, handler as POST };
+async function authHandler(
+  req: NextRequest,
+  context: { params: Promise<{ nextauth: string[] }> }
+) {
+  if (process.env.NODE_ENV === 'production') {
+    applyCanonicalAuthUrl(req.headers.get('x-forwarded-host') || req.headers.get('host'));
+  }
+  return handler(req, context);
+}
+
+export { authHandler as GET, authHandler as POST };

@@ -7,6 +7,7 @@ import News from '@/components/News';
 import WhyChooseDPRIDE from '@/components/WhyChooseDPRIDE';
 import OpenMornings from '@/components/OpenMornings';
 import Footer from '@/components/Footer';
+import SocialMediaSection from '@/components/SocialMediaSection';
 import Container from '@/components/Container';
 import SectionHeader from '@/components/SectionHeader';
 import { sanityFetch } from '@/lib/sanity';
@@ -253,6 +254,8 @@ At DPRIDE, we believe that every child has potential to thrive. Our motto, "Groo
           </div>
         </Container>
       </section>
+
+      <SocialMediaSection />
 
       <Footer />
     </main>

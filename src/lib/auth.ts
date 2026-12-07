@@ -1,22 +1,18 @@
 import type { NextAuthOptions } from 'next-auth';
 import { getServerSession } from 'next-auth';
 import { unifiedCredentialsProvider } from './auth-extensions';
+import { canonicalSiteOrigin } from './canonical-url';
 import { env } from './env';
 
-console.log('🔍 Auth module loading...');
-
-// Validate environment variables on import
 if (!env.NEXTAUTH_SECRET) {
   throw new Error('NEXTAUTH_SECRET is required but not set in environment variables');
 }
 
-// Use production URL when deployed to Vercel
-const nextAuthUrl = process.env.NODE_ENV === 'production' 
-  ? 'https://www.dprideschools.com'
-  : env.NEXTAUTH_URL;
-
-console.log('🔍 Environment variables validated');
-console.log('🔍 Using NextAuth URL:', nextAuthUrl);
+// NextAuth reads NEXTAUTH_URL itself. Set it to the canonical https origin in
+// production so cookie names match the host the browser is actually on.
+if (process.env.NODE_ENV === 'production') {
+  process.env.NEXTAUTH_URL = canonicalSiteOrigin();
+}
 
 export const authOptions: NextAuthOptions = {
   providers: [

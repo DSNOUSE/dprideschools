@@ -1,9 +1,22 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
+import { applyCanonicalAuthUrl, canonicalRedirectUrl } from '@/lib/canonical-url';
 
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const hostHeader = request.headers.get('x-forwarded-host') || request.headers.get('host');
+
+  if (process.env.NODE_ENV === 'production') {
+    applyCanonicalAuthUrl(hostHeader);
+    const redirectUrl = canonicalRedirectUrl(
+      hostHeader,
+      `${pathname}${request.nextUrl.search}`
+    );
+    if (redirectUrl) {
+      return NextResponse.redirect(redirectUrl, 308);
+    }
+  }
 
   // Skip proxy for API routes, static files, and NextAuth to prevent conflicts
   if (pathname.startsWith('/api') || 
@@ -23,7 +36,6 @@ export default async function proxy(request: NextRequest) {
       const token = await getToken({ 
         req: request, 
         secret: process.env.NEXTAUTH_SECRET,
-        secureCookie: process.env.NODE_ENV === 'production'
       });
       
       console.log('Proxy token check for:', pathname, 'Token:', token ? 'Present' : 'Missing');

@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
+import { canonicalSiteOrigin } from '@/lib/canonical-url';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXTAUTH_URL || 'https://dprideschools.com';
+  const baseUrl = canonicalSiteOrigin();
 
   return [
     {

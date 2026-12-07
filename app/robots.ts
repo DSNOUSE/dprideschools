@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
+import { canonicalSiteOrigin } from '@/lib/canonical-url';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXTAUTH_URL || 'https://dprideschools.com';
+  const baseUrl = canonicalSiteOrigin();
 
   return {
     rules: [

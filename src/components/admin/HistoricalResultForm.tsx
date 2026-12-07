@@ -232,12 +232,12 @@ export default function HistoricalResultForm() {
 
       <div className="grid grid-cols-3 gap-4">
         <div>
-          <label className="block text-sm font-medium">CA1 (max 10)</label>
+          <label className="block text-sm font-medium">CA1 (max 20)</label>
           <input
             required
             type="number"
             min={0}
-            max={10}
+            max={20}
             step="0.5"
             value={form.ca1}
             onChange={(e) => update('ca1', e.target.value)}
@@ -245,12 +245,12 @@ export default function HistoricalResultForm() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium">CA2 (max 10)</label>
+          <label className="block text-sm font-medium">CA2 (max 20)</label>
           <input
             required
             type="number"
             min={0}
-            max={10}
+            max={20}
             step="0.5"
             value={form.ca2}
             onChange={(e) => update('ca2', e.target.value)}
@@ -258,12 +258,12 @@ export default function HistoricalResultForm() {
           />
         </div>
         <div>
-          <label className="block text-sm font-medium">Exam (max 80)</label>
+          <label className="block text-sm font-medium">Exam (max 60)</label>
           <input
             required
             type="number"
             min={0}
-            max={80}
+            max={60}
             step="0.5"
             value={form.exam}
             onChange={(e) => update('exam', e.target.value)}

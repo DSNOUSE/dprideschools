@@ -5,8 +5,9 @@
  */
 
 import { Metadata } from 'next';
+import { canonicalSiteOrigin } from '@/lib/canonical-url';
 
-const siteUrl = process.env.NEXTAUTH_URL || 'https://dprideschools.com';
+const siteUrl = canonicalSiteOrigin();
 const siteName = 'DPRIDE International School';
 const siteDescription =
   'DPRIDE International School, Abuja - Providing high-quality western education while nurturing strong moral values. Grooming children for academic excellence and character development.';

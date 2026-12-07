@@ -1,0 +1,10 @@
+node_modules
+.next
+backup
+.git
+coverage
+screenshots
+*.log
+output.txt
+test.txt
+typescript-check.log
