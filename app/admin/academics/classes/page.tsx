@@ -15,13 +15,27 @@ function sectionLabel(section: string) {
 }
 
 export default async function ClassesPage() {
+  const activeSession = await prisma.session.findFirst({
+    where: { isActive: true },
+    orderBy: { id: 'desc' },
+  });
+
   const classes = await prisma.class.findMany({
     include: {
       level: true,
+      offerings: {
+        where: {
+          isActive: true,
+          ...(activeSession ? { sessionId: activeSession.id } : {}),
+        },
+        include: { subject: true },
+        orderBy: { subject: { name: 'asc' } },
+      },
       _count: {
         select: {
-          enrollments: true,
-          offerings: true,
+          enrollments: activeSession
+            ? { where: { status: 'ACTIVE', sessionId: activeSession.id } }
+            : true,
         },
       },
     },
@@ -50,7 +64,12 @@ export default async function ClassesPage() {
   return (
     <Container>
       <div className="py-8">
-        <h1 className="text-3xl font-bold text-gray-900 mb-8">Academic Classes</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Academic Classes</h1>
+        <p className="text-gray-500 mt-1 mb-8">
+          {activeSession
+            ? `Subjects offered in ${activeSession.name}`
+            : 'No active session is set, so subject lists are empty.'}
+        </p>
 
         <div className="space-y-6">
           {Array.from(groupedBySection.values()).map((group) => (
@@ -84,11 +103,16 @@ export default async function ClassesPage() {
                             <div className="text-xs">Students</div>
                           </div>
                           <div className="text-center">
-                            <div className="font-semibold text-gray-900">{cls._count.offerings}</div>
+                            <div className="font-semibold text-gray-900">{cls.offerings.length}</div>
                             <div className="text-xs">Subjects</div>
                           </div>
                         </div>
                       </div>
+                      {cls.offerings.length === 0 ? (
+                        <p className="mt-2 text-sm text-gray-500">No subjects for this session</p>
+                      ) : (
+                        <p className="mt-2 text-sm text-gray-700">{cls.offerings.map((offering) => offering.subject.name).join(', ')}</p>
+                      )}
                     </Link>
                   </div>
                 ))}
