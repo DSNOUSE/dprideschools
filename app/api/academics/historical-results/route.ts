@@ -5,6 +5,11 @@ import { authOptions } from '@/lib/auth';
 import { hasRole } from '@/lib/auth-utils';
 import { z } from 'zod';
 import { EnrollmentStatus } from '@prisma/client';
+import { ASSESSMENT_SCHEME } from '@/lib/grading/scheme';
+import { assertSubjectOffered, SubjectNotOfferedError } from '@/lib/academics/curriculum';
+
+const schemeMax = (name: 'CA 1' | 'CA 2' | 'Exam') =>
+  ASSESSMENT_SCHEME.find((entry) => entry.name === name)!.maxScore;
 
 export const dynamic = 'force-dynamic';
 
@@ -16,9 +21,9 @@ const schema = z.object({
   sessionId: z.number().int(),
   termId: z.number().int(),
   subjectId: z.number().int(),
-  ca1: z.number().min(0).max(10),
-  ca2: z.number().min(0).max(10),
-  exam: z.number().min(0).max(80),
+  ca1: z.number().min(0).max(schemeMax('CA 1')),
+  ca2: z.number().min(0).max(schemeMax('CA 2')),
+  exam: z.number().min(0).max(schemeMax('Exam')),
   enrollmentStatus: z.nativeEnum(EnrollmentStatus).optional(),
 });
 
@@ -78,6 +83,15 @@ export async function POST(request: Request) {
     const { admissionNo, firstName, lastName, classId, sessionId, termId, subjectId, ca1, ca2, exam, enrollmentStatus } =
       parsed.data;
 
+    try {
+      await assertSubjectOffered(prisma, subjectId, classId);
+    } catch (error) {
+      if (error instanceof SubjectNotOfferedError) {
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      throw error;
+    }
+
     const totalScore = ca1 + ca2 + exam;
     const maxScore = 100;
     const percentage = (totalScore / maxScore) * 100;
@@ -111,15 +125,15 @@ export async function POST(request: Request) {
       });
 
       const assessmentDefs: Array<['CA 1' | 'CA 2' | 'Exam', 'CA' | 'EXAM', number, number]> = [
-        ['CA 1', 'CA', 10, ca1],
-        ['CA 2', 'CA', 10, ca2],
-        ['Exam', 'EXAM', 80, exam],
+        ['CA 1', 'CA', schemeMax('CA 1'), ca1],
+        ['CA 2', 'CA', schemeMax('CA 2'), ca2],
+        ['Exam', 'EXAM', schemeMax('Exam'), exam],
       ];
 
       for (const [name, type, max, numericScore] of assessmentDefs) {
         const assessment = await tx.assessment.upsert({
           where: { offeringId_termId_name: { offeringId: offering.id, termId, name } },
-          update: {},
+          update: { type, maxScore: max, weight: max },
           create: { offeringId: offering.id, termId, name, type, maxScore: max, weight: max },
         });
         await tx.assessmentScore.upsert({

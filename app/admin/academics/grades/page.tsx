@@ -61,7 +61,7 @@ export default function GradeManagementPage() {
 
   useEffect(() => {
     if (status === 'unauthenticated') {
-      router.push('/signin');
+      router.push('/admin-signin');
     }
   }, [status, router]);
 
@@ -506,12 +506,12 @@ export default function GradeManagementPage() {
                               
                               <div className="grid grid-cols-2 gap-3 pt-2">
                                 <div>
-                                  <label className="text-xs font-medium text-gray-700 block mb-1">1st Score</label>
+                                  <label className="text-xs font-medium text-gray-700 block mb-1">1st CA (20)</label>
                                   <input
                                     type="number"
                                     step="0.1"
                                     min="0"
-                                    max="100"
+                                    max="20"
                                     value={grade?.firstScore || ''}
                                     onChange={(e) => handleGradeChange(student.id, 'firstScore', e.target.value)}
                                     className="w-full px-2 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -519,12 +519,12 @@ export default function GradeManagementPage() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="text-xs font-medium text-gray-700 block mb-1">2nd Score</label>
+                                  <label className="text-xs font-medium text-gray-700 block mb-1">2nd CA (20)</label>
                                   <input
                                     type="number"
                                     step="0.1"
                                     min="0"
-                                    max="100"
+                                    max="20"
                                     value={grade?.secondScore || ''}
                                     onChange={(e) => handleGradeChange(student.id, 'secondScore', e.target.value)}
                                     className="w-full px-2 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -534,12 +534,12 @@ export default function GradeManagementPage() {
                               </div>
 
                               <div>
-                                <label className="text-xs font-medium text-gray-700 block mb-1">Exam Score</label>
+                                <label className="text-xs font-medium text-gray-700 block mb-1">Exam (60)</label>
                                 <input
                                   type="number"
                                   step="0.1"
                                   min="0"
-                                  max="100"
+                                  max="60"
                                   value={grade?.fourthScore || ''}
                                   onChange={(e) => handleGradeChange(student.id, 'fourthScore', e.target.value)}
                                   className="w-full px-2 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -599,9 +599,9 @@ export default function GradeManagementPage() {
                     <tr className="border-b bg-gray-50">
                       <th className="text-left p-2 sm:p-3 whitespace-nowrap">Admission No</th>
                       <th className="text-left p-2 sm:p-3 min-w-[150px]">Student Name</th>
-                      <th className="text-center p-2 sm:p-3 whitespace-nowrap">1st Score</th>
-                      <th className="text-center p-2 sm:p-3 whitespace-nowrap">2nd Score</th>
-                      <th className="text-center p-2 sm:p-3 whitespace-nowrap">Exam Score</th>
+                      <th className="text-center p-2 sm:p-3 whitespace-nowrap">1st CA (20)</th>
+                      <th className="text-center p-2 sm:p-3 whitespace-nowrap">2nd CA (20)</th>
+                      <th className="text-center p-2 sm:p-3 whitespace-nowrap">Exam (60)</th>
                       <th className="text-center p-2 sm:p-3 whitespace-nowrap">Average</th>
                     </tr>
                   </thead>
@@ -621,7 +621,7 @@ export default function GradeManagementPage() {
                             type="number"
                             step="0.1"
                             min="0"
-                            max="100"
+                            max="20"
                             value={grade?.firstScore || ''}
                             onChange={(e) => handleGradeChange(student.id, 'firstScore', e.target.value)}
                             className="w-16 sm:w-20 px-1 sm:px-2 py-1 text-xs sm:text-sm border border-gray-300 rounded text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -632,7 +632,7 @@ export default function GradeManagementPage() {
                             type="number"
                             step="0.1"
                             min="0"
-                            max="100"
+                            max="20"
                             value={grade?.secondScore || ''}
                             onChange={(e) => handleGradeChange(student.id, 'secondScore', e.target.value)}
                             className="w-16 sm:w-20 px-1 sm:px-2 py-1 text-xs sm:text-sm border border-gray-300 rounded text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -643,7 +643,7 @@ export default function GradeManagementPage() {
                             type="number"
                             step="0.1"
                             min="0"
-                            max="100"
+                            max="60"
                             value={grade?.fourthScore || ''}
                             onChange={(e) => handleGradeChange(student.id, 'fourthScore', e.target.value)}
                             className="w-16 sm:w-20 px-1 sm:px-2 py-1 text-xs sm:text-sm border border-gray-300 rounded text-center focus:outline-none focus:ring-2 focus:ring-blue-500"

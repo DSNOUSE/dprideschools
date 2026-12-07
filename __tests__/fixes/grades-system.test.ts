@@ -15,19 +15,19 @@ describe('FIX-004: Grade Validation Schemas', () => {
     firstScore: z
       .number()
       .min(0, 'CA1 must be 0 or higher')
-      .max(10, 'CA1 cannot exceed 10')
+      .max(20, 'CA1 cannot exceed 20')
       .nullable()
       .optional(),
     secondScore: z
       .number()
       .min(0, 'CA2 must be 0 or higher')
-      .max(10, 'CA2 cannot exceed 10')
+      .max(20, 'CA2 cannot exceed 20')
       .nullable()
       .optional(),
     fourthScore: z
       .number()
       .min(0, 'Exam must be 0 or higher')
-      .max(80, 'Exam cannot exceed 80')
+      .max(60, 'Exam cannot exceed 60')
       .nullable()
       .optional(),
   });
@@ -38,25 +38,25 @@ describe('FIX-004: Grade Validation Schemas', () => {
       subjectId: 1,
       firstScore: 8,
       secondScore: 9,
-      fourthScore: 72,
+      fourthScore: 50,
     };
     expect(() => gradeEntrySchema.parse(validGrade)).not.toThrow();
   });
 
-  test('CA1 > 10 fails validation', () => {
+  test('CA1 > 20 fails validation', () => {
     const invalidGrade = {
       studentId: 'S001',
       subjectId: 1,
-      firstScore: 11,
+      firstScore: 21,
     };
     expect(() => gradeEntrySchema.parse(invalidGrade)).toThrow();
   });
 
-  test('Exam > 80 fails validation', () => {
+  test('Exam > 60 fails validation', () => {
     const invalidGrade = {
       studentId: 'S001',
       subjectId: 1,
-      fourthScore: 85,
+      fourthScore: 61,
     };
     expect(() => gradeEntrySchema.parse(invalidGrade)).toThrow();
   });
@@ -86,9 +86,9 @@ describe('FIX-004: Grade Validation Schemas', () => {
 describe('FIX-009: MaxScore Calculation', () => {
   function calculateMaxScore(ca1: number | null, ca2: number | null, exam: number | null): number {
     let maxScore = 0;
-    if (ca1 != null) maxScore += 10;
-    if (ca2 != null) maxScore += 10;
-    if (exam != null) maxScore += 80;
+    if (ca1 != null) maxScore += 20;
+    if (ca2 != null) maxScore += 20;
+    if (exam != null) maxScore += 60;
     if (maxScore === 0) maxScore = 100;
     return maxScore;
   }
@@ -97,24 +97,24 @@ describe('FIX-009: MaxScore Calculation', () => {
     expect(calculateMaxScore(8, 9, 72)).toBe(100);
   });
 
-  test('Only CA1 and CA2: maxScore = 20', () => {
-    expect(calculateMaxScore(8, 9, null)).toBe(20);
+  test('Only CA1 and CA2: maxScore = 40', () => {
+    expect(calculateMaxScore(8, 9, null)).toBe(40);
   });
 
-  test('Only Exam: maxScore = 80', () => {
-    expect(calculateMaxScore(null, null, 72)).toBe(80);
+  test('Only Exam: maxScore = 60', () => {
+    expect(calculateMaxScore(null, null, 50)).toBe(60);
   });
 
-  test('Only CA1: maxScore = 10', () => {
-    expect(calculateMaxScore(8, null, null)).toBe(10);
+  test('Only CA1: maxScore = 20', () => {
+    expect(calculateMaxScore(8, null, null)).toBe(20);
   });
 
   test('No assessments: maxScore defaults to 100', () => {
     expect(calculateMaxScore(null, null, null)).toBe(100);
   });
 
-  test('CA1 and Exam: maxScore = 90', () => {
-    expect(calculateMaxScore(8, null, 72)).toBe(90);
+  test('CA1 and Exam: maxScore = 80', () => {
+    expect(calculateMaxScore(8, null, 50)).toBe(80);
   });
 });
 
@@ -266,13 +266,13 @@ describe('Integration: Grade Entry Workflow', () => {
       subjectId: 1,
       firstScore: 8,
       secondScore: 9,
-      fourthScore: 72,
+      fourthScore: 50,
     };
 
     let maxScore = 0;
-    if (gradeData.firstScore != null) maxScore += 10;
-    if (gradeData.secondScore != null) maxScore += 10;
-    if (gradeData.fourthScore != null) maxScore += 80;
+    if (gradeData.firstScore != null) maxScore += 20;
+    if (gradeData.secondScore != null) maxScore += 20;
+    if (gradeData.fourthScore != null) maxScore += 60;
 
     const average = gradeData.firstScore + gradeData.secondScore + gradeData.fourthScore;
     const percentage = (average / maxScore) * 100;
@@ -282,8 +282,8 @@ describe('Integration: Grade Entry Workflow', () => {
     else if (percentage >= 60) grade = 'B';
 
     expect(maxScore).toBe(100);
-    expect(average).toBe(89);
-    expect(percentage).toBe(89);
-    expect(grade).toBe('A');
+    expect(average).toBe(67);
+    expect(percentage).toBe(67);
+    expect(grade).toBe('B');
   });
 });

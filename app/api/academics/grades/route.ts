@@ -5,6 +5,18 @@ import { prisma } from '@/lib/prisma';
 import { createAuditLog, logTeacherActivity, extractRequestInfo, extractTeacherInfo } from '@/lib/audit/service';
 import { updateClassPositions } from '@/lib/results/positions';
 import { z } from 'zod';
+import { ASSESSMENT_SCHEME } from '@/lib/grading/scheme';
+import { assertSubjectOffered, SubjectNotOfferedError } from '@/lib/academics/curriculum';
+
+const schemeByName = (name: 'CA 1' | 'CA 2' | 'Exam') => {
+  const item = ASSESSMENT_SCHEME.find((entry) => entry.name === name);
+  if (!item) throw new Error(`Missing assessment scheme for ${name}`);
+  return item;
+};
+
+const CA1_MAX = schemeByName('CA 1').maxScore;
+const CA2_MAX = schemeByName('CA 2').maxScore;
+const EXAM_MAX = schemeByName('Exam').maxScore;
 
 export const dynamic = 'force-dynamic';
 
@@ -15,19 +27,19 @@ const gradeEntrySchema = z.object({
   firstScore: z
     .number()
     .min(0, 'CA1 must be 0 or higher')
-    .max(10, 'CA1 cannot exceed 10')
+    .max(CA1_MAX, `CA1 cannot exceed ${CA1_MAX}`)
     .nullable()
     .optional(),
   secondScore: z
     .number()
     .min(0, 'CA2 must be 0 or higher')
-    .max(10, 'CA2 cannot exceed 10')
+    .max(CA2_MAX, `CA2 cannot exceed ${CA2_MAX}`)
     .nullable()
     .optional(),
   fourthScore: z
     .number()
     .min(0, 'Exam must be 0 or higher')
-    .max(80, 'Exam cannot exceed 80')
+    .max(EXAM_MAX, `Exam cannot exceed ${EXAM_MAX}`)
     .nullable()
     .optional(),
 });
@@ -44,31 +56,40 @@ function toNumber(value: unknown): number {
   return typeof value === 'number' ? value : Number(value);
 }
 
-// FIX-014: Get grade label from grading scale with fallback
-async function getGradeLabel(percentage: number): Promise<string> {
-  try {
-    const scale = await prisma.gradingScale.findFirst({
-      where: { isDefault: true },
-      include: { bands: true },
-    });
+type GradeBand = { minScore: number; maxScore: number; grade: string };
 
-    if (scale && scale.bands.length > 0) {
-      const band = scale.bands.find(
-        (b) => percentage >= Number(b.minScore) && percentage <= Number(b.maxScore)
-      );
-      if (band?.grade) return band.grade;
-    }
-  } catch (error) {
-    console.error('Error fetching grading scale:', error);
-  }
-
-  // Fallback hardcoded grading scale
+function fallbackGradeLabel(percentage: number): string {
   if (percentage >= 70) return 'A';
   if (percentage >= 60) return 'B';
   if (percentage >= 50) return 'C';
   if (percentage >= 45) return 'D';
   if (percentage >= 40) return 'E';
   return 'F';
+}
+
+function labelFromBands(bands: GradeBand[], percentage: number): string {
+  const band = bands.find(
+    (entry) => percentage >= entry.minScore && percentage <= entry.maxScore
+  );
+  return band?.grade || fallbackGradeLabel(percentage);
+}
+
+async function loadGradeBands(): Promise<GradeBand[]> {
+  try {
+    const scale = await prisma.gradingScale.findFirst({
+      where: { isDefault: true },
+      include: { bands: true },
+    });
+    if (!scale || scale.bands.length === 0) return [];
+    return scale.bands.map((band) => ({
+      minScore: Number(band.minScore),
+      maxScore: Number(band.maxScore),
+      grade: band.grade,
+    }));
+  } catch (error) {
+    console.error('Error fetching grading scale:', error);
+    return [];
+  }
 }
 
 async function ensureTeacherRecord(userId: string, fallbackName?: string | null, staffNumber?: string | null) {
@@ -85,6 +106,7 @@ async function ensureTeacherRecord(userId: string, fallbackName?: string | null,
 }
 
 async function ensureOffering(subjectId: number, classId: number, sessionId: number) {
+  await assertSubjectOffered(prisma, subjectId, classId);
   return prisma.subjectOffering.upsert({
     where: {
       subjectId_classId_sessionId: { subjectId, classId, sessionId },
@@ -107,6 +129,7 @@ async function ensureOfferingTx(
   classId: number,
   sessionId: number
 ) {
+  await assertSubjectOffered(tx, subjectId, classId);
   return tx.subjectOffering.upsert({
     where: {
       subjectId_classId_sessionId: { subjectId, classId, sessionId },
@@ -129,8 +152,7 @@ async function ensureAssessment(
   teacherId?: string | null
 ) {
   const type = name === 'Exam' ? 'EXAM' : 'CA';
-  const maxScore = name === 'Exam' ? 80 : 10;
-  const order = name === 'CA 1' ? 1 : name === 'CA 2' ? 2 : 3;
+  const { maxScore, order } = schemeByName(name);
 
   return prisma.assessment.upsert({
     where: {
@@ -337,11 +359,36 @@ export async function POST(request: NextRequest) {
       teacherRecord = await ensureTeacherRecord(userId, userName, teacherInfo.teacherId);
     }
 
-    // FIX-005: Wrap entire batch in transaction for atomicity
+    const gradeBands = await loadGradeBands();
+
+    const upsertScore = async (
+      tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+      assessmentId: string,
+      studentId: string,
+      value: number | null
+    ) => {
+      if (value == null) {
+        await tx.assessmentScore.deleteMany({ where: { assessmentId, studentId } });
+        return;
+      }
+      await tx.assessmentScore.upsert({
+        where: { assessmentId_studentId: { assessmentId, studentId } },
+        update: { numericScore: value },
+        create: { assessmentId, studentId, numericScore: value },
+      });
+    };
+
+    // One transaction for the grade rows. Subject setup is done once per subject,
+    // and audit writes happen after commit so they do not hold the transaction open.
     const results = await prisma.$transaction(
       async (tx) => {
-        const batchResults: any[] = [];
-        const auditPromises: Promise<any>[] = [];
+        const batchResults: Array<{
+          id: string;
+          created: boolean;
+          oldValues?: { totalScore: unknown; percentage: unknown; grade: string | null };
+          newValues: Record<string, unknown>;
+        }> = [];
+        const preparedSubjects = new Map<number, { ca1Id: string; ca2Id: string; examId: string }>();
 
         for (const gradeData of grades) {
           const { studentId, subjectId, firstScore, secondScore, fourthScore } = gradeData;
@@ -351,12 +398,15 @@ export async function POST(request: NextRequest) {
           const scores = [ca1, ca2, exam].filter((score): score is number => score != null);
           const average = scores.length > 0 ? scores.reduce((sum, score) => sum + score, 0) : 0;
 
-          const offering = await ensureOfferingTx(tx, subjectId, classId, sessionId);
-          const [a1, a2, aExam] = await Promise.all([
-            ensureAssessmentTx(tx, offering.id, termId, 'CA 1', 10, 1, teacherRecord?.id),
-            ensureAssessmentTx(tx, offering.id, termId, 'CA 2', 10, 2, teacherRecord?.id),
-            ensureAssessmentTx(tx, offering.id, termId, 'Exam', 80, 3, teacherRecord?.id),
-          ]);
+          let prepared = preparedSubjects.get(subjectId);
+          if (!prepared) {
+            const offering = await ensureOfferingTx(tx, subjectId, classId, sessionId);
+            const a1 = await ensureAssessmentTx(tx, offering.id, termId, 'CA 1', CA1_MAX, schemeByName('CA 1').order, teacherRecord?.id);
+            const a2 = await ensureAssessmentTx(tx, offering.id, termId, 'CA 2', CA2_MAX, schemeByName('CA 2').order, teacherRecord?.id);
+            const aExam = await ensureAssessmentTx(tx, offering.id, termId, 'Exam', EXAM_MAX, schemeByName('Exam').order, teacherRecord?.id);
+            prepared = { ca1Id: a1.id, ca2Id: a2.id, examId: aExam.id };
+            preparedSubjects.set(subjectId, prepared);
+          }
 
           const existing = await tx.subjectResult.findUnique({
             where: {
@@ -364,37 +414,18 @@ export async function POST(request: NextRequest) {
             },
           });
 
-          const upsertScore = async (assessmentId: string, value: number | null) => {
-            if (value == null) {
-              await tx.assessmentScore.deleteMany({ where: { assessmentId, studentId } });
-              return;
-            }
-            await tx.assessmentScore.upsert({
-              where: { assessmentId_studentId: { assessmentId, studentId } },
-              update: { numericScore: value },
-              create: { assessmentId, studentId, numericScore: value },
-            });
-          };
+          await upsertScore(tx, prepared.ca1Id, studentId, ca1);
+          await upsertScore(tx, prepared.ca2Id, studentId, ca2);
+          await upsertScore(tx, prepared.examId, studentId, exam);
 
-          await Promise.all([
-            upsertScore(a1.id, ca1),
-            upsertScore(a2.id, ca2),
-            upsertScore(aExam.id, exam),
-          ]);
-
-          // FIX-009: Calculate actual maxScore based on which assessments were provided
           let maxScore = 0;
-          if (ca1 != null) maxScore += 10;
-          if (ca2 != null) maxScore += 10;
-          if (exam != null) maxScore += 80;
-          
-          // If no assessments provided, default to full 100
+          if (ca1 != null) maxScore += CA1_MAX;
+          if (ca2 != null) maxScore += CA2_MAX;
+          if (exam != null) maxScore += EXAM_MAX;
           if (maxScore === 0) maxScore = 100;
 
           const percentage = maxScore > 0 ? (average / maxScore) * 100 : 0;
-
-          // FIX-014: Query grading scale for grade label instead of hardcoded
-          const gradeLabel = await getGradeLabel(percentage);
+          const gradeLabel = labelFromBands(gradeBands, percentage);
 
           const subjectResult = await tx.subjectResult.upsert({
             where: {
@@ -405,7 +436,7 @@ export async function POST(request: NextRequest) {
               sessionId,
               totalScore: average,
               maxScore,
-              percentage: maxScore > 0 ? (average / maxScore) * 100 : 0,
+              percentage,
               grade: gradeLabel,
               status: 'DRAFT',
               teacherId: teacherRecord?.id ?? undefined,
@@ -418,7 +449,7 @@ export async function POST(request: NextRequest) {
               sessionId,
               totalScore: average,
               maxScore,
-              percentage: maxScore > 0 ? (average / maxScore) * 100 : 0,
+              percentage,
               grade: gradeLabel,
               status: 'DRAFT',
               teacherId: teacherRecord?.id ?? null,
@@ -438,49 +469,49 @@ export async function POST(request: NextRequest) {
             maxScore,
           };
 
-          auditPromises.push(
-            createAuditLog({
-              entityType: 'SUBJECT_RESULT',
-              entityId: subjectResult.id,
-              action: existing ? 'UPDATE' : 'CREATE',
-              oldValues: existing
-                ? {
-                    totalScore: existing.totalScore,
-                    percentage: existing.percentage,
-                    grade: existing.grade,
-                  }
-                : undefined,
-              newValues,
-              userId,
-              userName,
-              userEmail,
-              userRole: roles?.join(', ') || 'unknown',
-              teacherId: teacherRecord?.id,
-              teacherFullName: teacherInfo.teacherFullName,
-              sessionId: requestInfo.sessionId,
-              ipAddress: requestInfo.ipAddress,
-              userAgent: requestInfo.userAgent,
-              classId,
-              studentId,
-              subjectId,
-              termId,
-              sessionIdAcademic: sessionId,
-              source: 'WEB',
-              batchId,
-              notes: `Grade ${existing ? 'updated' : 'created'} for student ${studentId}, subject ${subjectId}`,
-            })
-          );
-
           batchResults.push({
             id: subjectResult.id,
-            ...newValues,
+            created: !existing,
+            oldValues: existing
+              ? {
+                  totalScore: existing.totalScore,
+                  percentage: existing.percentage,
+                  grade: existing.grade,
+                }
+              : undefined,
+            newValues,
           });
         }
 
-        await Promise.all(auditPromises);
         return batchResults;
-      }
+      },
+      { maxWait: 10_000, timeout: 20_000 }
     );
+
+    await Promise.all(results.map((result) => createAuditLog({
+      entityType: 'SUBJECT_RESULT',
+      entityId: result.id,
+      action: result.created ? 'CREATE' : 'UPDATE',
+      oldValues: result.oldValues,
+      newValues: result.newValues,
+      userId,
+      userName,
+      userEmail,
+      userRole: roles?.join(', ') || 'unknown',
+      teacherId: teacherRecord?.id,
+      teacherFullName: teacherInfo.teacherFullName,
+      sessionId: requestInfo.sessionId,
+      ipAddress: requestInfo.ipAddress,
+      userAgent: requestInfo.userAgent,
+      classId,
+      studentId: String(result.newValues.studentId),
+      subjectId: Number(result.newValues.subjectId),
+      termId,
+      sessionIdAcademic: sessionId,
+      source: 'WEB',
+      batchId,
+      notes: `Grade ${result.created ? 'created' : 'updated'} for student ${result.newValues.studentId}, subject ${result.newValues.subjectId}`,
+    })));
 
     await updateResultSummaries(classId, sessionId, termId);
 
@@ -515,6 +546,9 @@ export async function POST(request: NextRequest) {
       batchId,
     });
   } catch (error) {
+    if (error instanceof SubjectNotOfferedError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('Error saving grades:', error);
     return NextResponse.json(
       { error: 'Failed to save grades', details: error instanceof Error ? error.message : 'Unknown error' },
