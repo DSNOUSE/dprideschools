@@ -17,6 +17,7 @@
 //    different name (e.g. `sequence`), change it in DEFAULT_TERMS and below.
 
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { isSubjectOfferedToClass } from '@/lib/academics/curriculum';
 
 export type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -70,10 +71,26 @@ export async function copySubjectOfferings(
 
   const classFilter = classIds?.length ? { classId: { in: classIds } } : {};
 
-  const source = await db.subjectOffering.findMany({
+  const sourceRows = await db.subjectOffering.findMany({
     where: { sessionId: fromSessionId, isActive: true, ...classFilter },
     select: { subjectId: true, classId: true, isCompulsory: true },
   });
+  const classIdsInSource = [...new Set(sourceRows.map((row) => row.classId))];
+  const subjectIdsInSource = [...new Set(sourceRows.map((row) => row.subjectId))];
+  type NamedRow = { id: number; name: string };
+  const [classRows, subjectRows] = await Promise.all([
+    classIdsInSource.length
+      ? db.class.findMany({ where: { id: { in: classIdsInSource } }, select: { id: true, name: true } })
+      : Promise.resolve([] as NamedRow[]),
+    subjectIdsInSource.length
+      ? db.subject.findMany({ where: { id: { in: subjectIdsInSource } }, select: { id: true, name: true } })
+      : Promise.resolve([] as NamedRow[]),
+  ]);
+  const classNames = new Map<number, string>(classRows.map((row) => [row.id, row.name] as const));
+  const subjectNames = new Map<number, string>(subjectRows.map((row) => [row.id, row.name] as const));
+  const source = sourceRows.filter((row) =>
+    isSubjectOfferedToClass(classNames.get(row.classId), subjectNames.get(row.subjectId))
+  );
 
   const existing = await db.subjectOffering.findMany({
     where: { sessionId: toSessionId, ...classFilter },
