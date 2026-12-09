@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/Button';
@@ -29,6 +29,7 @@ export default function ResultsPage() {
   const [classes, setClasses] = useState<SelectOption[]>([]);
   const [sessions, setSessions] = useState<SelectOption[]>([]);
   const [terms, setTerms] = useState<SelectOption[]>([]);
+  const autoSearched = useRef(false);
 
   const handleLogout = async () => {
     await signOut({ redirect: false });
@@ -105,11 +106,10 @@ export default function ResultsPage() {
                           selectedClass && 
                           selectedSession;
 
-    if (shouldAutoSearch) {
-      const termId = terms[0].id.toString();
+    if (shouldAutoSearch && !autoSearched.current) {
+      autoSearched.current = true;
+      const termId = terms[terms.length - 1].id.toString();
       setSelectedTerm(termId);
-      
-      // Auto-search immediately
       handleAutoSearch(autoStudent, selectedClass, selectedSession, termId);
     }
   }, [searchParams, terms, studentId, selectedClass, selectedSession]);
@@ -210,6 +210,15 @@ export default function ResultsPage() {
 
   if (!session) {
     return null;
+  }
+
+  const openingOwnResult = searchParams?.get('auto') === 'true' && !result && !error;
+  if (openingOwnResult) {
+    return (
+      <Container className="py-12">
+        <div className="text-center">Loading...</div>
+      </Container>
+    );
   }
 
   if (!result) {
@@ -328,6 +337,77 @@ export default function ResultsPage() {
           </div>
         </Container>
       </div>
+    );
+  }
+
+  const roleNames = [
+    (session.user as { role?: string })?.role,
+    ...(((session.user as { roles?: string[] })?.roles) || []),
+  ]
+    .filter(Boolean)
+    .map((role) => String(role).toLowerCase());
+  const isStaff = roleNames.includes('administrator') || roleNames.includes('teacher');
+
+  if (isStaff) {
+    return (
+      <Container className="py-12">
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">
+              {formatStudentName(result.student.firstName, result.student.middleName, result.student.lastName)}
+            </h1>
+            <p className="text-sm text-gray-600">
+              {result.student.admissionNo} · {result.class.name} · {result.session.name} · {result.term.name}
+            </p>
+          </div>
+          <button
+            onClick={() => setResult(null)}
+            className="px-4 py-2 border border-blue-600 text-blue-600 rounded-lg"
+          >
+            Check another
+          </button>
+        </div>
+        <div className="bg-white rounded-lg shadow-md overflow-hidden">
+          <table className="w-full min-w-[600px]">
+            <thead className="bg-gray-50 border-b">
+              <tr>
+                <th className="text-left p-4 font-semibold text-gray-700">Subject</th>
+                <th className="text-center p-4 font-semibold text-gray-700">Score</th>
+                <th className="text-center p-4 font-semibold text-gray-700">Grade</th>
+                <th className="text-center p-4 font-semibold text-gray-700">Remark</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.grades.map((grade, index) => {
+                const score = grade.average || 0;
+                const letter = calculateGrade(score);
+                const remark =
+                  score >= 80
+                    ? 'Excellent'
+                    : score >= 70
+                      ? 'Good'
+                      : score >= 60
+                        ? 'Satisfactory'
+                        : score >= 50
+                          ? 'Pass'
+                          : 'Needs Improvement';
+                return (
+                  <tr key={index} className="border-b">
+                    <td className="p-4 font-medium text-gray-900">{grade.subject.name}</td>
+                    <td className="p-4 text-center text-lg font-bold text-gray-900">{score || '-'}</td>
+                    <td className="p-4 text-center">
+                      <span className={`inline-block px-3 py-1 rounded-full font-bold ${getGradeColor(letter)}`}>
+                        {letter}
+                      </span>
+                    </td>
+                    <td className="p-4 text-center text-sm text-gray-600">{remark}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Container>
     );
   }
 

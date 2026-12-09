@@ -31,12 +31,32 @@ export default function SignInPage() {
       if (roleStr === 'administrator' || roleStr === 'teacher' || rolesLower.includes('administrator') || rolesLower.includes('teacher')) {
         console.log('Redirecting to admin dashboard');
         router.push('/admin');
-      } else if (roleStr === 'parent' || rolesLower.includes('parent')) {
-        console.log('Redirecting parent to results');
-        router.push('/results');
-      } else if (roleStr === 'student' || rolesLower.includes('student')) {
-        console.log('Redirecting student to personal dashboard');
-        router.push('/student/dashboard');
+      } else if (
+        roleStr === 'parent' ||
+        rolesLower.includes('parent') ||
+        roleStr === 'student' ||
+        rolesLower.includes('student')
+      ) {
+        const account = session.user as {
+          admissionNo?: string;
+          classId?: number;
+          sessionId?: number;
+          students?: { admissionNo?: string; classId?: number; sessionId?: number }[];
+        };
+        const linked = account.admissionNo
+          ? account
+          : account.students?.[0];
+        if (linked?.admissionNo) {
+          const params = new URLSearchParams({
+            auto: 'true',
+            student: String(linked.admissionNo),
+          });
+          if (linked.classId) params.set('class', String(linked.classId));
+          if (linked.sessionId) params.set('session', String(linked.sessionId));
+          router.push(`/results?${params.toString()}`);
+        } else {
+          router.push('/results');
+        }
       } else {
         console.log('Default redirect to results');
         router.push('/results');

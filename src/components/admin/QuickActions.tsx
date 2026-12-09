@@ -27,7 +27,7 @@ const actions = [
     href: '/results',
     icon: AssessmentOutlined,
     title: 'View Results',
-    description: 'Check student results and performance analytics',
+    description: 'Subject scores, grades, and remarks',
     cta: 'View Results',
   },
   {
