@@ -5,7 +5,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/Button';
 import Container from '@/components/Container';
-import { TrendingUp, Print } from '@mui/icons-material';
+import { Print } from '@mui/icons-material';
 import {
   checkResult,
   calculateGrade,
@@ -509,9 +509,7 @@ export default function ResultsPage() {
         <div className="grid grid-cols-2 gap-4 mb-8 md:grid-cols-4">
           <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-lg p-3 md:p-4 border border-white/20 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 print:shadow-none print:rounded-none print:border-2 print:border-black print:bg-white">
             <div className="flex flex-col items-center text-center">
-              <div className="p-2 bg-blue-100 rounded-lg mb-2">
-                <TrendingUp sx={{ fontSize: 16, color: '#2563eb' }} />
-              </div>
+              <img src="/images/icons/average.png" alt="" className="mb-2 h-12 w-12 object-contain" />
               <span className="text-lg md:text-xl font-bold text-gray-900">{result.result?.average.toFixed(1)}</span>
               <p className="text-gray-600 text-xs mt-1">Overall Average</p>
             </div>
@@ -519,9 +517,7 @@ export default function ResultsPage() {
 
           <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-lg p-3 md:p-4 border border-white/20 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 print:shadow-none print:rounded-none print:border-2 print:border-black print:bg-white">
             <div className="flex flex-col items-center text-center">
-              <div className="p-2 rounded-lg mb-2 text-lg md:text-lg font-bold" style={{ backgroundColor: '#1e3a8a20', color: '#1e3a8a' }}>
-                ★
-              </div>
+              <img src="/images/icons/score.png" alt="" className="mb-2 h-12 w-12 object-contain" />
               <span className="text-lg md:text-xl font-bold text-gray-900">{result.result?.totalScore != null ? Math.ceil(result.result.totalScore) : 0}</span>
               <p className="text-gray-600 text-xs mt-1">Total Score</p>
             </div>
@@ -529,9 +525,7 @@ export default function ResultsPage() {
 
           <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-lg p-3 md:p-4 border border-white/20 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 print:shadow-none print:rounded-none print:border-2 print:border-black print:bg-white">
             <div className="flex flex-col items-center text-center">
-              <div className="p-2 bg-blue-100 rounded-lg mb-2 text-blue-800 text-lg md:text-lg font-bold">
-                Σ
-              </div>
+              <img src="/images/icons/high-score.png" alt="" className="mb-2 h-12 w-12 object-contain" />
               <span className="text-lg md:text-xl font-bold text-gray-900">{result.result?.maxScore}</span>
               <p className="text-gray-600 text-xs mt-1">Max Score</p>
             </div>
@@ -539,9 +533,7 @@ export default function ResultsPage() {
 
           <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-lg p-3 md:p-4 border border-white/20 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 print:shadow-none print:rounded-none print:border-2 print:border-black print:bg-white">
             <div className="flex flex-col items-center text-center">
-              <div className="p-2 bg-amber-100 rounded-lg mb-2 text-amber-700 text-lg md:text-lg font-bold">
-                #
-              </div>
+              <img src="/images/icons/market-positioning.png" alt="" className="mb-2 h-12 w-12 object-contain" />
               <span className="text-lg md:text-xl font-bold text-gray-900">{result.result?.position || '-'}</span>
               <p className="text-gray-600 text-xs mt-1">Class Position</p>
             </div>
