@@ -17,6 +17,11 @@ export function calculateGrade(average: number): string {
   return letterGrade(average);
 }
 
+/** A result payload is publishable when the term returned subject scores. */
+export function resultHasScores(data: { hasResults?: boolean; grades?: unknown[] } | null | undefined): boolean {
+  return Boolean(data && data.hasResults !== false && (data.grades?.length ?? 0) > 0);
+}
+
 /**
  * Return Tailwind CSS colour classes for a letter grade (outline only).
  */

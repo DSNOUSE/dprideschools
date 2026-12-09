@@ -9,6 +9,7 @@ import { TrendingUp, Print } from '@mui/icons-material';
 import {
   checkResult,
   calculateGrade,
+  resultHasScores,
   getGradeColor,
   formatStudentName,
   formatCommentAttribution,
@@ -108,9 +109,7 @@ export default function ResultsPage() {
 
     if (shouldAutoSearch && !autoSearched.current) {
       autoSearched.current = true;
-      const termId = terms[terms.length - 1].id.toString();
-      setSelectedTerm(termId);
-      handleAutoSearch(autoStudent, selectedClass, selectedSession, termId);
+      openLatestResult(autoStudent, selectedClass, selectedSession, terms);
     }
   }, [searchParams, terms, studentId, selectedClass, selectedSession]);
 
@@ -180,19 +179,42 @@ export default function ResultsPage() {
     }
   };
 
-  const handleAutoSearch = async (student: string, classId: string, sessionId: string, termId: string) => {
+  const openLatestResult = async (
+    student: string,
+    classId: string,
+    sessionId: string,
+    sessionTerms: SelectOption[],
+  ) => {
     setLoading(true);
     setError('');
 
+    const newestFirst = [...sessionTerms].reverse();
+    let latestEmpty: ResultData | null = null;
+
     try {
-      const res = await checkResult({ studentId: student, classId, sessionId, termId });
-      if (res.ok) {
-        setResult(res.data);
-        setError('');
-      } else {
-        setError(res.error);
-        setResult(null);
+      for (const term of newestFirst) {
+        const res = await checkResult({
+          studentId: student,
+          classId,
+          sessionId,
+          termId: term.id.toString(),
+        });
+        if (!res.ok) {
+          setError(res.error);
+          setResult(null);
+          return;
+        }
+        if (resultHasScores(res.data)) {
+          setSelectedTerm(term.id.toString());
+          setResult(res.data);
+          setError('');
+          return;
+        }
+        latestEmpty = latestEmpty ?? res.data;
       }
+
+      if (newestFirst[0]) setSelectedTerm(newestFirst[0].id.toString());
+      setResult(latestEmpty);
     } finally {
       setLoading(false);
     }
@@ -367,6 +389,11 @@ export default function ResultsPage() {
             Check another
           </button>
         </div>
+        {!resultHasScores(result) ? (
+          <div className="bg-white rounded-lg shadow-md p-6 text-gray-700">
+            {result.message || 'No results available for this term/session yet'}
+          </div>
+        ) : (
         <div className="bg-white rounded-lg shadow-md overflow-hidden">
           <table className="w-full min-w-[600px]">
             <thead className="bg-gray-50 border-b">
@@ -407,6 +434,7 @@ export default function ResultsPage() {
             </tbody>
           </table>
         </div>
+        )}
       </Container>
     );
   }
@@ -475,6 +503,8 @@ export default function ResultsPage() {
           </div>
         </div>
 
+        {resultHasScores(result) ? (
+        <>
         {/* Stats Cards */}
         <div className="grid grid-cols-2 gap-4 mb-8 md:grid-cols-4">
           <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-lg p-3 md:p-4 border border-white/20 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 print:shadow-none print:rounded-none print:border-2 print:border-black print:bg-white">
@@ -595,6 +625,12 @@ export default function ResultsPage() {
             </aside>
           </div>
         </div>
+        </>
+        ) : (
+          <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-xl p-6 mb-8 border border-white/20 text-gray-700">
+            {result.message || 'No results available for this term/session yet'}
+          </div>
+        )}
 
         {/* Action Buttons */}
         <div className="flex flex-col md:flex-row items-center justify-center gap-3 md:gap-6">

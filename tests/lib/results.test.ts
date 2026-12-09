@@ -22,6 +22,7 @@ import { checkResultSchema } from '@/lib/results/schema';
 import { rateLimiter } from '@/lib/results/rate-limiter';
 import {
   calculateGrade,
+  resultHasScores,
   getGradeColor,
   formatStudentName,
   formatCommentAttribution,
@@ -196,6 +197,18 @@ describe('results utils', () => {
       [0, 'F'],
     ])('score %d → grade %s', (score, expected) => {
       expect(calculateGrade(score)).toBe(expected);
+    });
+  });
+
+  describe('resultHasScores', () => {
+    it('accepts a term that returned subject scores', () => {
+      expect(resultHasScores({ hasResults: true, grades: [{ subject: 'English' }] })).toBe(true);
+    });
+
+    it('rejects an empty term even when the student record is present', () => {
+      expect(resultHasScores({ hasResults: false, grades: [] })).toBe(false);
+      expect(resultHasScores({ grades: [] })).toBe(false);
+      expect(resultHasScores(null)).toBe(false);
     });
   });
 
