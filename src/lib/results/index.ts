@@ -3,6 +3,7 @@ export type { CheckResultParams, CheckResultResponse, CheckResultSuccess, CheckR
 export {
   calculateGrade,
   resultHasScores,
+  richerTermIndex,
   getGradeColor,
   formatStudentName,
   formatCommentAttribution,

@@ -23,6 +23,23 @@ export function resultHasScores(data: { hasResults?: boolean; grades?: unknown[]
 }
 
 /**
+ * Pick a term from a newest-first list of subject counts.
+ * A later term with one score must not hide an earlier term that has the class set.
+ * When two terms have the same number of scores, the newer one wins.
+ */
+export function richerTermIndex(scoreCountsNewestFirst: number[]): number {
+  let chosen = -1;
+  let most = 0;
+  scoreCountsNewestFirst.forEach((count, index) => {
+    if (count > most) {
+      most = count;
+      chosen = index;
+    }
+  });
+  return chosen;
+}
+
+/**
  * Return Tailwind CSS colour classes for a letter grade (outline only).
  */
 export function getGradeColor(grade: string): string {

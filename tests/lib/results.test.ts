@@ -23,6 +23,7 @@ import { rateLimiter } from '@/lib/results/rate-limiter';
 import {
   calculateGrade,
   resultHasScores,
+  richerTermIndex,
   getGradeColor,
   formatStudentName,
   formatCommentAttribution,
@@ -209,6 +210,20 @@ describe('results utils', () => {
       expect(resultHasScores({ hasResults: false, grades: [] })).toBe(false);
       expect(resultHasScores({ grades: [] })).toBe(false);
       expect(resultHasScores(null)).toBe(false);
+    });
+  });
+
+  describe('richerTermIndex', () => {
+    it('keeps an earlier full term ahead of a later single score', () => {
+      expect(richerTermIndex([1, 0, 7])).toBe(2);
+    });
+
+    it('keeps the newer term when both have the same number of scores', () => {
+      expect(richerTermIndex([7, 7])).toBe(0);
+    });
+
+    it('returns -1 when every term is empty', () => {
+      expect(richerTermIndex([0, 0])).toBe(-1);
     });
   });
 

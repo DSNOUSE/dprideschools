@@ -10,6 +10,7 @@ import {
   checkResult,
   calculateGrade,
   resultHasScores,
+  richerTermIndex,
   getGradeColor,
   formatStudentName,
   formatCommentAttribution,
@@ -190,6 +191,7 @@ export default function ResultsPage() {
 
     const newestFirst = [...sessionTerms].reverse();
     let latestEmpty: ResultData | null = null;
+    const found: ResultData[] = [];
 
     try {
       for (const term of newestFirst) {
@@ -204,13 +206,16 @@ export default function ResultsPage() {
           setResult(null);
           return;
         }
-        if (resultHasScores(res.data)) {
-          setSelectedTerm(term.id.toString());
-          setResult(res.data);
-          setError('');
-          return;
-        }
-        latestEmpty = latestEmpty ?? res.data;
+        found.push(res.data);
+        if (!resultHasScores(res.data)) latestEmpty = latestEmpty ?? res.data;
+      }
+
+      const chosen = richerTermIndex(found.map((data) => data.grades.length));
+      if (chosen >= 0) {
+        setSelectedTerm(newestFirst[chosen].id.toString());
+        setResult(found[chosen]);
+        setError('');
+        return;
       }
 
       if (newestFirst[0]) setSelectedTerm(newestFirst[0].id.toString());
